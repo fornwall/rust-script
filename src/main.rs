@@ -121,7 +121,7 @@ fn try_main() -> MainResult<i32> {
             let mut body = String::new();
             file.read_to_string(&mut body)?;
 
-            let script_path = std::env::current_dir()?.join(path);
+            let script_path = std::env::current_dir()?.join(path).canonicalize()?;
 
             let base_path = if let Some(base_path_arg) = &args.base_path {
                 Path::new(base_path_arg).into()
