@@ -48,6 +48,15 @@ fn test_script_main_with_space() {
 }
 
 #[test]
+fn test_script_main_with_spaces_between_fn_and_name() {
+    let out = rust_script!("tests/data/script-main-with-spaces-between-fn-and-name.rs").unwrap();
+    scan!(out.stdout_output();
+        ("Hello, World!") => ()
+    )
+    .unwrap()
+}
+
+#[test]
 fn test_script_invalid_doc_comment() {
     let out = rust_script!("tests/data/script-invalid-doc-comment.rs").unwrap();
     scan!(out.stdout_output();

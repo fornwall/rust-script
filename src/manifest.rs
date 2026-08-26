@@ -33,7 +33,7 @@ pub fn split_input(
 ) -> MainResult<(String, PathBuf, Option<String>)> {
     fn contains_main_method(source: &str) -> bool {
         let re_main: Regex =
-            Regex::new(r#"(?m)^ *(pub )?(async )?(extern "C" )?fn main *\("#).unwrap();
+            Regex::new(r#"(?m)^ *(pub )?(async )?(extern "C" )?fn +main *\("#).unwrap();
         re_main.is_match(source)
     }
 
