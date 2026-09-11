@@ -1,0 +1,37 @@
+#!/bin/sh
+set -e -u
+
+# https://unix.stackexchange.com/questions/30091/fix-or-alternative-for-mktemp-in-os-x
+mytmpdir=$(mktemp -d 2>/dev/null || mktemp -d -t 'mytmpdir')
+
+cd "$mytmpdir"
+
+mkdir -p dep/src
+cat > dep/Cargo.toml <<'EOF'
+[package]
+name = "rspathdep"
+version = "0.1.0"
+edition = "2021"
+EOF
+
+printf 'pub const VALUE: &str = "v1";\n' > dep/src/lib.rs
+
+cat > script.rs <<'EOF'
+#!/usr/bin/env rust-script
+//! ```cargo
+//! [dependencies]
+//! rspathdep = { path = "dep" }
+//! ```
+fn main() {
+    println!("value = {}", rspathdep::VALUE);
+}
+EOF
+
+rust-script script.rs
+
+# Modify the path dependency: the next run has to notice and rebuild it.
+# The sleep guards against coarse filesystem mtime granularity.
+sleep 1
+printf 'pub const VALUE: &str = "v2";\n' > dep/src/lib.rs
+
+rust-script script.rs
