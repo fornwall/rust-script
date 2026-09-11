@@ -313,6 +313,14 @@ struct InputAction {
     */
     force_compile: bool,
 
+    /**
+    Does the manifest declare path dependencies?
+
+    Their sources are invisible to the mtime freshness check below, so cargo
+    must decide whether a rebuild is needed (issue #122).
+    */
+    has_path_dependencies: bool,
+
     /// Execute the compiled binary?
     execute: bool,
 
@@ -409,7 +417,13 @@ impl InputAction {
             }
         };
 
-        if matches!(self.build_kind, BuildKind::Normal) && !self.force_compile {
+        // A script with path dependencies must not be served from the binary
+        // cache without consulting cargo: this mtime comparison cannot see
+        // changes in the dependency sources (issue #122).
+        if matches!(self.build_kind, BuildKind::Normal)
+            && !self.force_compile
+            && !self.has_path_dependencies
+        {
             match fs::File::open(&built_binary_path) {
                 Ok(built_binary_file) => {
                     // When possible, use creation time instead of modified time as cargo may copy
@@ -538,6 +552,8 @@ fn decide_action_for(
         toolchain_version.clone(),
     )?;
 
+    let has_path_dependencies = manifest::has_path_dependencies(&mani_str)?;
+
     // Forcibly override some flags based on build kind.
     let debug = match args.build_kind {
         BuildKind::Normal => args.debug,
@@ -548,6 +564,7 @@ fn decide_action_for(
     Ok(InputAction {
         cargo_output: args.cargo_output,
         force_compile: args.force,
+        has_path_dependencies,
         execute: !args.gen_pkg_only,
         pkg_path,
         script_path,

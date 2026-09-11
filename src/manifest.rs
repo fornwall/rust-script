@@ -1294,6 +1294,54 @@ fn merge_manifest(
 /**
 Given a Cargo manifest, attempts to rewrite relative file paths to absolute ones, allowing the manifest to be relocated.
 */
+/// Dependency keys whose `path` values point at a local directory.
+const DEPENDENCY_PATH_KEYS: &[&[&str]] = &[
+    &["build-dependencies", "*", "path"],
+    &["dependencies", "*", "path"],
+    &["dev-dependencies", "*", "path"],
+    &["target", "*", "dependencies", "*", "path"],
+];
+
+/**
+Does the manifest declare any path dependencies?
+
+The sources of a path dependency never invalidate a cached binary: the cache
+freshness check compares only the script file and generated manifest mtimes.
+Builds with path dependencies must therefore let cargo decide whether a
+rebuild is needed (issue #122).
+*/
+pub fn has_path_dependencies(mani: &str) -> MainResult<bool> {
+    let mani: toml::value::Table = toml::from_str(mani).map_err(|e| {
+        MainError::Tag(
+            "could not parse embedded manifest".into(),
+            Box::new(MainError::Other(Box::new(e))),
+        )
+    })?;
+
+    let mut mani = toml::Value::Table(mani);
+    let mut has_paths = false;
+    for path in DEPENDENCY_PATH_KEYS {
+        iterate_toml_mut_path(&mut mani, path, &mut |v| {
+            if v.is_str() {
+                has_paths = true;
+            }
+            Ok(())
+        })?;
+    }
+    Ok(has_paths)
+}
+
+#[test]
+fn test_has_path_dependencies() {
+    assert!(!has_path_dependencies("[package]\nname = \"x\"\n").unwrap());
+    assert!(!has_path_dependencies("[dependencies]\nserde = \"1\"\n").unwrap());
+    assert!(has_path_dependencies("[dependencies]\nfoo = { path = \"../foo\" }\n").unwrap());
+    assert!(has_path_dependencies(
+        "[target.'cfg(unix)'.dependencies]\nfoo = { path = \"../foo\" }\n"
+    )
+    .unwrap());
+}
+
 fn fix_manifest_paths(mani: toml::value::Table, base: &Path) -> MainResult<toml::value::Table> {
     // Values that need to be rewritten:
     let paths: &[&[&str]] = &[
